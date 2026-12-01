@@ -2,6 +2,7 @@
 
 use AJenbo\Imap;
 use AJenbo\Imap\Exception;
+use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
 
 final class ImapTest extends TestCase
@@ -34,7 +35,7 @@ final class ImapTest extends TestCase
     private function connect(
         string $responses,
         string $user = 'user',
-        string $password = 'pass',
+        #[\SensitiveParameter] string $password = 'pass',
         bool $hangUp = true,
         int $timeout = 5
     ): Imap {
@@ -184,9 +185,12 @@ final class ImapTest extends TestCase
         );
     }
 
+    #[RequiresPhp('>= 8.2.0')]
     public function testFailedLoginKeepsThePasswordOutOfTheTrace(): void
     {
         $ignoreArgs = ini_set('zend.exception_ignore_args', '0');
+        // Show string arguments in full, or a leaked password would be cut down to '...' and go unnoticed
+        $maxLen = ini_set('zend.exception_string_param_max_len', '1000000');
         try {
             $this->connect(
                 "* OK [CAPABILITY IMAP4rev1] Ready\r\n1 NO [AUTHENTICATIONFAILED] Authentication failed.\r\n",
@@ -200,6 +204,7 @@ final class ImapTest extends TestCase
             self::assertStringNotContainsString('hunter2', $trace);
         } finally {
             ini_set('zend.exception_ignore_args', (string) $ignoreArgs);
+            ini_set('zend.exception_string_param_max_len', (string) $maxLen);
         }
     }
 
